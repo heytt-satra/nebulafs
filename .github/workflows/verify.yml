@@ -1,0 +1,21 @@
+name: NebulaFS Linux verification
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    if: vars.NEBULA_ENABLE_LOCAL_CI == 'true'
+    runs-on: [self-hosted, linux, x64, nebula-ephemeral]
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build and verify actual mounts and the isolated Compose cluster
+        run: sh scripts/verify.sh
+      - name: Stop the disposable stack
+        if: always()
+        run: docker compose --profile clients down || true
