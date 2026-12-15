@@ -1,0 +1,14 @@
+{
+  "interval_s": 30,
+  "minimum_residence_s": 120,
+  "warm_after_s": 3600,
+  "archive_after_s": 86400,
+  "hot_reads_per_hour": 12,
+  "slow_us": 5000,
+  "max_cache_hit_rate": 0.85,
+  "capacity_mib": {"hot": 8192, "warm": 65536, "cold": 0},
+  "reserve_mib": 128,
+  "high_watermark": 0.9,
+  "max_moves": 32,
+  "pin": {}
+}
