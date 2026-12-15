@@ -90,11 +90,26 @@ static fuse_operations ops() {
       return 0;
     });
   };
-  o.readdir = [](const char *p, void *buf, fuse_fill_dir_t fill, off_t off,
-                 fuse_file_info *, fuse_readdir_flags) {
+  o.opendir = [](const char *p, fuse_file_info *fi) {
     return wrap([&] {
       auto n = client->send(Client::at(Op::STAT, p)).node();
       require(S_ISDIR(n.mode()), ENOTDIR);
+      // Keep an independent snapshot per open directory so offsets survive
+      // renames and concurrent changes between getdents calls.
+      auto f = std::make_shared<File>();
+      f->node = std::move(n);
+      fi->fh = reinterpret_cast<uint64_t>(new Handle{f->node.id(), f});
+      return 0;
+    });
+  };
+  o.releasedir = [](const char *, fuse_file_info *fi) {
+    delete &handle(fi);
+    return 0;
+  };
+  o.readdir = [](const char *, void *buf, fuse_fill_dir_t fill, off_t off,
+                 fuse_file_info *fi, fuse_readdir_flags) {
+    return wrap([&] {
+      const auto &n = handle(fi).file->node;
       std::vector<std::string> names{".", ".."};
       for (auto &[name, _] : n.children())
         names.push_back(name);

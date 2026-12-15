@@ -19,6 +19,12 @@ with Cluster() as c:
     print("PASS three Linux FUSE mounts",flush=True)
     (a/"books").mkdir()
     (a/"books/x").write_bytes(b"0123456789")
+    assert os.listdir(b)==["books"] and os.listdir(d/"books")==["x"]
+    import subprocess
+    assert subprocess.check_output(["ls","-1",b/"books"])==b"x\n"
+    subprocess.run(["cp",d/"books/x",a/"mirror"],check=True)
+    assert subprocess.check_output(["cat",b/"mirror"])==b"0123456789"
+    (a/"mirror").unlink()
     (b/"books/x").chmod(0o640)
     assert stat.S_IMODE((d/"books/x").stat().st_mode)==0o640
     (b/"books/x").rename(b/"quotes")

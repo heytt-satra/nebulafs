@@ -17,3 +17,5 @@ Run `PYTHONPATH=build /usr/bin/python3 tests/services.py build` after the CMake 
 7. Run the policy loop against per-disk inventories. Use access recency, frequency, cache hit ratio, measured storage latency, free space and operator pins. Verify cold demotion and promotion while an uncached client reads, then kill the primary and verify replica fallback. Run python3 tests/migration.py build.
 
 8. Run tests/benchmark.py on a disposable cluster with fio and mdtest. Compare LRU and LFU on identical seeded inputs and record the raw samples in docs/benchmark.jsonl. The first large run revealed redundant simultaneous speculative and foreground reads. Coordinate cache fills by digest, start read-ahead at the midpoint and rerun the workload. Use stable logical disk IDs when names differ between clients.
+
+9. Give opendir a stable snapshot so directory iteration still works when FUSE omits the path. Add real ls, cp and cat regression checks. Reject corrupt SSD hits, fall back to the second disk on corruption and fail closed when both copies fail SHA-256. Publish a point-in-time, integer-price quote tape with a checksummed immutable payload and atomic CURRENT file.
