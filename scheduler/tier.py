@@ -86,7 +86,7 @@ def main():
         policy=json.loads(args.policy.read_text())
         failed=False
         for endpoint in os.environ["DISKS"].split(","):
-            try:cycle(endpoint,policy,os.environ["NEBULA_KEY"],args.dry_run,cooldown)
+            try:cycle(endpoint.split("=")[-1],policy,os.environ["NEBULA_KEY"],args.dry_run,cooldown)
             except grpc.RpcError as e:
                 print(endpoint,e.code(),file=sys.stderr,flush=True)
                 failed=True

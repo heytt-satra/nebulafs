@@ -278,7 +278,7 @@ public:
         copy(it->second);
       else if (auto it = f.node.chunks().find(idx); it != f.node.chunks().end())
         copy(*cache.get(it->second));
-      if (prefetch && offset + n == block) {
+      if (prefetch && offset < block / 2 && offset + n >= block / 2) {
         auto next = f.node.chunks().find(idx + 1);
         if (next != f.node.chunks().end() && !f.dirty.contains(idx + 1))
           cache.ahead(next->second);

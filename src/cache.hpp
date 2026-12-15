@@ -92,6 +92,9 @@ public:
 class Cache {
   using Data = std::shared_ptr<const std::string>;
   std::mutex mu;
+  // Collapse concurrent demand and read-ahead for the same hash, without
+  // serializing unrelated RPCs behind the cache index mutex.
+  std::array<std::mutex, 256> fills;
   std::map<std::string, Data> ram;
   std::map<std::string, uint64_t> hits;
   std::map<std::string, std::unique_ptr<Chunks::Stub>> nodes;
@@ -165,9 +168,14 @@ public:
   Cache() {
     std::istringstream in(env("DISKS"));
     std::string name;
-    while (std::getline(in, name, ','))
-      if (!name.empty())
-        nodes.emplace(name, Chunks::NewStub(channel(name)));
+    while (std::getline(in, name, ',')) {
+      auto pos = name.find('=');
+      auto id = name.substr(0, pos);
+      auto endpoint = pos == std::string::npos ? name : name.substr(pos + 1);
+      if (id.empty() || endpoint.empty() || nodes.contains(id))
+        throw std::runtime_error("missing or duplicate disk identity");
+      nodes.emplace(id, Chunks::NewStub(channel(endpoint)));
+    }
     if (!replicas || replicas > nodes.size() || replicas > 8 ||
         (!lfu && env("POLICY", "lru") != "lru"))
       throw std::runtime_error("check DISKS, REPLICAS and POLICY");
@@ -215,6 +223,7 @@ public:
   }
   Data get(const std::string &h, bool ahead = false) {
     require(valid(h), EIO);
+    std::lock_guard fill(fills[std::hash<std::string>{}(h) % fills.size()]);
     {
       std::lock_guard lock(mu);
       if (memory.hit(h)) {
