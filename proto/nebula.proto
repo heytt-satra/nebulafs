@@ -1,0 +1,62 @@
+syntax="proto3";
+package nebula;
+
+message Inode {
+  uint64 id=1;
+  uint32 mode=2;
+  uint32 uid=3;
+  uint32 gid=4;
+  uint64 size=5;
+  int64 mtime=6;
+  int64 ctime=7;
+  uint64 generation=8;
+  map<string,uint64> children=9;
+  map<uint64,string> chunks=10;
+  uint32 links=11;
+}
+message Op {
+  enum Action {
+    STAT=0; CREATE=1; MKDIR=2; REMOVE=3; RMDIR=4; RENAME=5;
+    CHMOD=6; CHOWN=7; TOUCH=8; READ=9; BEGIN=10; COMMIT=11;
+    CANCEL=12; LOCK=13; TEST_LOCK=14; RENEW=15; SPACE=16;
+  }
+  Action action=1;
+  string path=2;
+  string dest=3;
+  uint64 ino=4;
+  uint32 uid=5;
+  uint32 gid=6;
+  uint32 mode=7;
+  uint32 flags=8;
+  int64 mtime=9;
+  string owner=10;
+  string fence=11;
+  Inode update=12;
+  LockRange region=13;
+}
+message LockRange {uint64 start=1; uint64 end=2; int32 type=3; int32 pid=4; string owner=5; bool flock=6;}
+message Reply {int32 error=1; Inode node=2; string fence=3; LockRange conflict=4; uint64 available=5; uint64 capacity=6;}
+service Namespace {rpc Apply(Op) returns (Reply);}
+message Chunk {
+  string hash=1;
+  bytes data=2;
+  string tier=3;
+  uint64 hits=4;
+}
+message Stat {
+  string hash=1; string tier=2; uint64 bytes=3; uint64 reads=4;
+  uint64 hits=5; int64 last=6; double latency_us=7; int64 born=8;
+}
+message Request {string after=1;}
+message Inventory {
+  repeated Stat items=1;
+  map<string,uint64> free=2;
+  map<string,uint64> used=3;
+}
+service Chunks {
+  rpc Put(Chunk) returns (Chunk);
+  rpc Get(Chunk) returns (Chunk);
+  rpc Move(Chunk) returns (Chunk);
+  rpc Report(Chunk) returns (Chunk);
+  rpc List(Request) returns (Inventory);
+}
