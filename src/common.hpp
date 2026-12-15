@@ -144,8 +144,12 @@ inline void durable(const fs::path &path, std::string_view bytes) {
 inline std::string load_file(const fs::path &path) {
   std::ifstream in(path, std::ios::binary);
   require(in.good(), ENOENT);
-  std::string data((std::istreambuf_iterator<char>(in)), {});
-  require(!in.bad(), EIO);
+  in.seekg(0, std::ios::end);
+  auto length = in.tellg();
+  require(length >= 0 && length <= std::streamoff(2 * block), EIO);
+  std::string data(static_cast<size_t>(length), 0);
+  in.seekg(0);
+  require(bool(in.read(data.data(), length)), EIO);
   return data;
 }
 } // namespace nebula

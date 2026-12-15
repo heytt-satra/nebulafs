@@ -9,7 +9,7 @@ struct Hold {
   Clock::time_point expires;
 };
 struct State {
-  Clock::time_point readers{}, expires{};
+  Clock::time_point readers{}, expires{}, writer_waiting{};
   std::string owner, fence;
   std::vector<Hold> locks;
   void expire() {
@@ -238,12 +238,15 @@ class Metadata final : public Namespace::Service {
     case Op::STAT:
       break;
     case Op::READ:
-      require(state.owner.empty(), EAGAIN);
+      require(state.owner.empty() && state.writer_waiting <= time, EAGAIN);
       state.readers = time + reader_ttl;
       break;
     case Op::BEGIN:
       require(!q.owner().empty() && S_ISREG(n.mode()), EINVAL);
+      if (state.readers > time)
+        state.writer_waiting = time + 75ms;
       require(state.owner.empty() && state.readers <= time, EAGAIN);
+      state.writer_waiting = {};
       state.owner = q.owner();
       state.expires = time + writer_ttl;
       state.fence = random_id();

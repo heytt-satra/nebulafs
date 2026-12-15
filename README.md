@@ -10,3 +10,6 @@ A Linux C++20 distributed filesystem with a RocksDB namespace and immutable, SHA
 4. Store object bytes under content hashes. Sync files and parent directories before acknowledging. Re-read and verify the destination before retiring the source on a tier change. Compress cold archive objects with Zstandard.
 
 Run `PYTHONPATH=build /usr/bin/python3 tests/services.py build` after the CMake build to exercise the real service processes.
+
+5. Mount three independent libfuse3 clients. Let Linux enforce mode bits. Keep file handles tied to inode IDs across replacement. Test simultaneous disjoint writes, flock, POSIX byte locks, sparse extension, truncate and read-after-fsync invalidation through Linux system calls.
+6. Bound clean memory and SSD caches separately. Compare content hashes on disk hits. Use LRU or aging LFU, bounded read-ahead and a delayed write-back worker. Publish only after both selected replicas sync. Kill a dirty client and verify the prior committed bytes after lease expiration. Run python3 tests/mounted.py build with /dev/fuse available.
