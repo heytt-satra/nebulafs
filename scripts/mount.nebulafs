@@ -1,0 +1,32 @@
+#!/bin/sh
+# Installed root-owned alongside a root-only client configuration.
+set -eu
+[ "$(id -u)" = 0 ] || exit 1
+[ "$1" = nebula ] || { echo 'Use mount -t nebulafs nebula MOUNTPOINT' >&2; exit 2; }
+target=$(realpath -e -- "$2")
+[ -d "$target" ] && ! mountpoint -q "$target" || exit 1
+umask 077
+set -a
+. /etc/nebulafs/client.env
+set +a
+mkdir -p "$CACHE_DIR"
+opts=allow_other
+shift 2
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -o) shift; case ",$1," in *,ro,*) opts=allow_other,ro;; esac;;
+    -v|-n) ;;
+    *) echo "Unsupported option $1" >&2;exit 2;;
+  esac
+  shift
+done
+# Start in the foreground inside a new session. Forking a running gRPC client is unsafe.
+setsid /usr/local/bin/nebulafs "$target" -o "$opts,nosuid,nodev" </dev/null >>/var/log/nebulafs.log 2>&1 &
+pid=$!
+for i in $(seq 1 150); do
+  if mountpoint -q "$target"; then exit 0; fi
+  kill -0 "$pid" 2>/dev/null || { echo 'See /var/log/nebulafs.log' >&2; exit 1; }
+  sleep .1
+done
+kill "$pid" 2>/dev/null || true
+exit 1

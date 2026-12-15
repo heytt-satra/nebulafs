@@ -13,8 +13,9 @@ endforeach()
 set(PROTO ${CMAKE_CURRENT_SOURCE_DIR}/proto/nebula.proto)
 add_custom_command(OUTPUT nebula.pb.cc nebula.pb.h nebula.grpc.pb.cc nebula.grpc.pb.h
  COMMAND protobuf::protoc -I ${CMAKE_CURRENT_SOURCE_DIR}/proto --cpp_out=. --grpc_out=. --plugin=protoc-gen-grpc=$<TARGET_FILE:gRPC::grpc_cpp_plugin> ${PROTO} DEPENDS ${PROTO})
+find_program(GRPC_PYTHON_PLUGIN grpc_python_plugin REQUIRED)
 add_custom_command(OUTPUT nebula_pb2.py nebula_pb2_grpc.py
- COMMAND python3 -m grpc_tools.protoc -I ${CMAKE_CURRENT_SOURCE_DIR}/proto --python_out=. --grpc_python_out=. ${PROTO} DEPENDS ${PROTO})
+ COMMAND protobuf::protoc -I ${CMAKE_CURRENT_SOURCE_DIR}/proto --python_out=. --grpc_python_out=. --plugin=protoc-gen-grpc_python=${GRPC_PYTHON_PLUGIN} ${PROTO} DEPENDS ${PROTO})
 add_custom_target(python_rpc ALL DEPENDS nebula_pb2.py nebula_pb2_grpc.py)
 add_library(wire nebula.pb.cc nebula.grpc.pb.cc)
 target_include_directories(wire PUBLIC ${CMAKE_BINARY_DIR} src)

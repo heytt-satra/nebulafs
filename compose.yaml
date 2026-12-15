@@ -1,0 +1,80 @@
+name: nebulafs
+x-common: &common
+  image: nebulafs:local
+  restart: unless-stopped
+  cap_drop: ["ALL"]
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+  environment: &common-env
+    NEBULA_KEY: ${NEBULA_KEY:?run sh scripts/init.sh}
+    LISTEN: "0.0.0.0:7700"
+x-client: &client
+  image: nebulafs:local
+  profiles: [clients]
+  user: "0:0"
+  devices: ["/dev/fuse:/dev/fuse"]
+  cap_add: ["SYS_ADMIN"]
+  command: ["nebulafs", "/mnt/nebula"]
+  environment: &client-env
+    NEBULA_KEY: ${NEBULA_KEY:?run sh scripts/init.sh}
+    META: meta:7700
+    DISKS: a=diska:7700,b=diskb:7700,c=diskc:7700
+    CACHE_DIR: /data/cache
+    METRICS_PORT: "9701"
+  depends_on:
+    meta:
+      condition: service_healthy
+services:
+  meta:
+    <<: *common
+    build: .
+    environment:
+      <<: *common-env
+      ROOT_UID: ${ROOT_UID:-1000}
+    command: ["nebula-meta"]
+    volumes: ["namespace:/data"]
+    ports: ["127.0.0.1:17700:7700"]
+    healthcheck:
+      test: ["CMD","python3","-c","import socket; socket.create_connection(('127.0.0.1',7700),2).close()"]
+      interval: 5s
+      retries: 10
+  diska:
+    <<: *common
+    command: ["nebula-disk"]
+    volumes: ["diska:/data"]
+    ports: ["127.0.0.1:17701:7700"]
+  diskb:
+    <<: *common
+    command: ["nebula-disk"]
+    volumes: ["diskb:/data"]
+    ports: ["127.0.0.1:17702:7700"]
+  diskc:
+    <<: *common
+    command: ["nebula-disk"]
+    volumes: ["diskc:/data"]
+    ports: ["127.0.0.1:17703:7700"]
+  scheduler:
+    <<: *common
+    command: ["python3","/opt/nebula/tier.py"]
+    environment: *client-env
+    depends_on: [diska,diskb,diskc]
+  client1:
+    <<: *client
+    volumes: ["cache1:/data"]
+  client2:
+    <<: *client
+    volumes: ["cache2:/data"]
+  client3:
+    <<: *client
+    environment:
+      <<: *client-env
+      WRITEBACK_MS: "1800"
+    volumes: ["cache3:/data"]
+volumes:
+  namespace: {}
+  diska: {}
+  diskb: {}
+  diskc: {}
+  cache1: {}
+  cache2: {}
+  cache3: {}
